@@ -69,8 +69,14 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0f172a] p-4">
-      <Card className="w-full max-w-md border-slate-800 bg-white p-8 shadow-2xl">
+    <div
+      className="relative flex min-h-screen items-center justify-center bg-[#0f172a] bg-cover bg-center p-4 lg:justify-start lg:pl-16 xl:pl-24"
+      style={{ backgroundImage: "url('/images/login-bg.jpg')" }}
+    >
+      {/* Voile directionnel bleu nuit pour une lisibilité parfaite tout en mettant en valeur la scène à droite */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0f172a]/92 via-[#0f172a]/65 to-[#0f172a]/20" />
+
+      <Card className="relative z-10 w-full max-w-md border-white/15 bg-white/95 p-8 shadow-2xl backdrop-blur-md">
         <div className="mb-6 flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#0f172a] font-heading text-sm font-bold text-[#e2be4b] ring-1 ring-[#c9a227]/50">
             MC
@@ -178,6 +184,15 @@ export default function LoginPage() {
           </button>
         </div>
       </Card>
+
+      <div className="pointer-events-none fixed bottom-8 right-10 z-10 hidden max-w-sm text-right lg:block">
+        <p className="font-heading text-lg font-bold tracking-tight text-white drop-shadow">
+          Votre mobilité, notre protection.
+        </p>
+        <p className="mt-1 text-xs font-medium text-[#f3d46b] drop-shadow">
+          MENTOR COURTAGE · Plateforme intégrée ASACI Centurion
+        </p>
+      </div>
     </div>
   );
 }
