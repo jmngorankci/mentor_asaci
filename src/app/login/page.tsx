@@ -84,7 +84,7 @@ export default function LoginPage() {
           <div>
             <h1 className="text-lg font-bold text-slate-900">MENTOR COURTAGE</h1>
             <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#9a7813]">
-              Web V3.0 · Supabase Auth
+              Web V3.0 · Assurance Auto
             </p>
           </div>
         </div>
