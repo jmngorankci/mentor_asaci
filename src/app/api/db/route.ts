@@ -7,7 +7,6 @@ export async function GET() {
     return NextResponse.json({ ready: false, reason: "NOT_CONFIGURED" });
   }
 
-  // Test rapide sur la table parametres / agences
   const probe = await supabase.from("agences").select("id").limit(1);
   if (probe.error) {
     return NextResponse.json({
@@ -49,23 +48,157 @@ export async function GET() {
     supabase.from("asaci_audit_logs").select("*").order("created_at", { ascending: false }).limit(60),
   ]);
 
+  const agences = agencesRes.data || [];
+  const compagnies = compagniesRes.data || [];
+  const apporteurs = apporteursRes.data || [];
+  const clientsRaw = clientsRes.data || [];
+  const vehiculesRaw = vehiculesRes.data || [];
+  const devisRaw = devisRes.data || [];
+  const policesRaw = policesRes.data || [];
+  const avenantsRaw = avenantsRes.data || [];
+  const attestationsRaw = attestationsRes.data || [];
+  const echeancesRaw = echeancesRes.data || [];
+  const paiementsRaw = paiementsRes.data || [];
+  const commissionsRaw = commissionsRes.data || [];
+  const auditLogs = logsRes.data || [];
+
+  const agenceMap = new Map(agences.map((a) => [a.id, a.nom]));
+  const clientMap = new Map(clientsRaw.map((c) => [c.id, c]));
+  const vehMap = new Map(vehiculesRaw.map((v) => [v.id, v]));
+  const appMap = new Map(apporteurs.map((a) => [a.id, a]));
+  const policeMap = new Map(policesRaw.map((p) => [p.id, p]));
+
+  const clients = clientsRaw.map((c) => ({
+    ...c,
+    agence_nom: c.agence_id ? agenceMap.get(c.agence_id) || "" : "",
+  }));
+
+  const vehicules = vehiculesRaw.map((v) => ({
+    ...v,
+    client_nom: clientMap.get(v.client_id)?.nom_complet || "",
+    valeur_neuve: Number(v.valeur_neuve || 0),
+    valeur_venale: Number(v.valeur_venale || 0),
+    bonus_malus: Number(v.bonus_malus || 0),
+  }));
+
+  const devis = devisRaw.map((d) => {
+    const cl = clientMap.get(d.client_id);
+    const veh = vehMap.get(d.vehicule_id);
+    const app = appMap.get(d.apporteur_id);
+    return {
+      ...d,
+      client_nom: cl?.nom_complet || "Client",
+      client_email: cl?.email || "",
+      client_telephone: cl?.telephone || "",
+      apporteur_nom: app?.nom_complet || "",
+      immatriculation: veh?.immatriculation || "—",
+      compagnie: d.compagnie_nom || "",
+      prime_nette: Number(d.prime_nette || 0),
+      taxes: Number(d.taxes || 0),
+      accessoires: Number(d.accessoires || 0),
+      prime_totale: Number(d.prime_totale || 0),
+      garanties: Array.isArray(d.garanties) ? d.garanties : [],
+      agence_nom: d.agence_id ? agenceMap.get(d.agence_id) || "" : "",
+    };
+  });
+
+  const polices = policesRaw.map((p) => {
+    const cl = clientMap.get(p.client_id);
+    const veh = vehMap.get(p.vehicule_id);
+    return {
+      ...p,
+      client_nom: cl?.nom_complet || "Client",
+      client_email: cl?.email || "",
+      client_telephone: cl?.telephone || "",
+      immatriculation: veh?.immatriculation || "—",
+      compagnie: p.compagnie_nom || "",
+      prime_totale: Number(p.prime_totale || 0),
+      commission_taux: Number(p.commission_taux || 15),
+      agence_nom: p.agence_id ? agenceMap.get(p.agence_id) || "" : "",
+    };
+  });
+
+  const avenants = avenantsRaw.map((a) => {
+    const pol = policeMap.get(a.police_id);
+    const cl = pol ? clientMap.get(pol.client_id) : null;
+    const veh = pol ? vehMap.get(pol.vehicule_id) : null;
+    return {
+      ...a,
+      police_numero: pol?.numero || "—",
+      client_nom: cl?.nom_complet || "Client",
+      immatriculation: veh?.immatriculation || "—",
+      compagnie: pol?.compagnie_nom || "",
+      prime_nette: Number(a.prime_nette || 0),
+      taxes: Number(a.taxes || 0),
+      prime_totale: Number(a.prime_totale || 0),
+    };
+  });
+
+  const attestations = attestationsRaw.map((a) => {
+    const pol = policeMap.get(a.police_id);
+    const cl = pol ? clientMap.get(pol.client_id) : null;
+    return {
+      ...a,
+      police_numero: pol?.numero || "—",
+      client_nom: cl?.nom_complet || "Client",
+      agence_nom: a.agence_id ? agenceMap.get(a.agence_id) || "" : "",
+    };
+  });
+
+  const echeances = echeancesRaw.map((e) => {
+    const pol = policeMap.get(e.police_id);
+    const cl = pol ? clientMap.get(pol.client_id) : null;
+    const veh = pol ? vehMap.get(pol.vehicule_id) : null;
+    return {
+      ...e,
+      numero_police: pol?.numero || "—",
+      client_nom: cl?.nom_complet || "Client",
+      client_email: cl?.email || "",
+      client_telephone: cl?.telephone || "",
+      immatriculation: veh?.immatriculation || "—",
+      montant: Number(e.montant || 0),
+      agence_nom: e.agence_id ? agenceMap.get(e.agence_id) || "" : "",
+    };
+  });
+
+  const paiements = paiementsRaw.map((p) => {
+    const pol = policeMap.get(p.police_id);
+    const cl = pol ? clientMap.get(pol.client_id) : null;
+    return {
+      ...p,
+      numero_police: pol?.numero || "—",
+      client_nom: cl?.nom_complet || "Client",
+      montant: Number(p.montant || 0),
+      agence_nom: p.agence_id ? agenceMap.get(p.agence_id) || "" : "",
+    };
+  });
+
+  const commissions = commissionsRaw.map((c) => {
+    const pol = policeMap.get(c.police_id);
+    return {
+      ...c,
+      police_numero: pol?.numero || "",
+      montant: Number(c.montant || 0),
+    };
+  });
+
   return NextResponse.json({
     ready: true,
     data: {
       parametres: parametresRes.data || null,
-      agences: agencesRes.data || [],
-      compagnies: compagniesRes.data || [],
-      apporteurs: apporteursRes.data || [],
-      clients: clientsRes.data || [],
-      vehicules: vehiculesRes.data || [],
-      devis: devisRes.data || [],
-      polices: policesRes.data || [],
-      avenants: avenantsRes.data || [],
-      attestations: attestationsRes.data || [],
-      echeances: echeancesRes.data || [],
-      paiements: paiementsRes.data || [],
-      commissions: commissionsRes.data || [],
-      auditLogs: logsRes.data || [],
+      agences,
+      compagnies: compagnies.map((c) => ({ ...c, taux_commission: Number(c.taux_commission || 15) })),
+      apporteurs: apporteurs.map((a) => ({ ...a, taux_retrocession: Number(a.taux_retrocession || 5) })),
+      clients,
+      vehicules,
+      devis,
+      polices,
+      avenants,
+      attestations,
+      echeances,
+      paiements,
+      commissions,
+      auditLogs,
     },
   });
 }

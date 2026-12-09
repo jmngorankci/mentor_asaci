@@ -29,13 +29,32 @@ import { PRODUCTION_MENSUELLE } from "@/lib/demo-data";
 import { Badge, Button, Card, PageHeader, StatCard } from "@/components/ui/primitives";
 
 export default function DashboardPage() {
-  const { polices, echeances, paiements, attestations, avenants, commissions, user } = useStore();
+  const { polices, echeances, paiements, attestations, avenants, commissions, user, dbStatus } = useStore();
 
   const totalPrimes = polices.reduce((s, p) => s + p.prime_totale, 0);
   const totalEncaisse = paiements.reduce((s, p) => s + p.montant, 0);
   const impayees = echeances.filter((e) => e.statut === "en_retard");
   const montantImpaye = impayees.reduce((s, e) => s + e.montant, 0);
   const soldeCommissions = commissions.reduce((s, c) => s + c.montant, 0);
+
+  // Calcul dynamique du graphique sur les 6 derniers mois depuis les vraies polices en mode Supabase Live
+  const chartData = React.useMemo(() => {
+    if (dbStatus !== "supabase_live") return PRODUCTION_MENSUELLE;
+    const moisNoms = ["Jan.", "Fév.", "Mars", "Avr.", "Mai", "Juin", "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc."];
+    const now = new Date();
+    return Array.from({ length: 6 }).map((_, idx) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - (5 - idx), 1);
+      const y = d.getFullYear();
+      const m = d.getMonth();
+      const polsMois = polices.filter((p) => {
+        const pd = new Date(p.date_effet);
+        return pd.getFullYear() === y && pd.getMonth() === m;
+      });
+      const primes = polsMois.reduce((s, p) => s + p.prime_totale, 0);
+      const comm = polsMois.reduce((s, p) => s + Math.round((p.prime_totale * p.commission_taux) / 100), 0);
+      return { mois: moisNoms[m], primes, commissions: comm };
+    });
+  }, [dbStatus, polices]);
 
   return (
     <div className="space-y-6">
@@ -104,7 +123,7 @@ export default function DashboardPage() {
           </div>
           <div className="h-[260px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={PRODUCTION_MENSUELLE}>
+              <AreaChart data={chartData}>
                 <defs>
                   <linearGradient id="primesGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#0f172a" stopOpacity={0.22} />

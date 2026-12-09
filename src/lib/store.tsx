@@ -18,6 +18,7 @@ import {
   INITIAL_POLICES,
   INITIAL_VEHICULES,
 } from "./demo-data";
+import { toast } from "sonner";
 import { createClient, isSupabaseConfigured } from "./supabase/client";
 import type {
   Agence,
@@ -89,13 +90,17 @@ const StoreContext = createContext<StoreState | null>(null);
 
 async function persistToDb(table: string, op: "insert" | "update" | "delete", data?: Record<string, unknown>, id?: string) {
   try {
-    await fetch("/api/db", {
+    const res = await fetch("/api/db", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ table, op, data, id }),
     });
+    const json = await res.json();
+    if (!json.ok) {
+      toast.error(`Erreur Supabase (${table}) : ${json.error || "écriture refusée"}`);
+    }
   } catch {
-    // Fallback silencieux si hors-ligne
+    toast.error(`Erreur réseau lors de la sauvegarde Supabase (${table}).`);
   }
 }
 
@@ -136,19 +141,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setDbStatus("supabase_live");
       const d = json.data;
       if (d.parametres) setParametres((prev) => ({ ...prev, ...d.parametres }));
-      if (d.agences?.length) setAgences(d.agences);
-      if (d.compagnies?.length) setCompagnies(d.compagnies);
-      if (d.apporteurs?.length) setApporteurs(d.apporteurs);
-      if (d.clients?.length) setClients(d.clients);
-      if (d.vehicules?.length) setVehicules(d.vehicules);
-      if (d.devis?.length) setDevis(d.devis);
-      if (d.polices?.length) setPolices(d.polices);
-      if (d.avenants?.length) setAvenants(d.avenants);
-      if (d.attestations?.length) setAttestations(d.attestations);
-      if (d.echeances?.length) setEcheances(d.echeances);
-      if (d.paiements?.length) setPaiements(d.paiements);
-      if (d.commissions?.length) setCommissions(d.commissions);
-      if (d.auditLogs?.length) setAuditLogs(d.auditLogs);
+      // Remplacement STRICT par les données réelles de Supabase (aucune donnée fictive conservée)
+      setAgences(d.agences || []);
+      setCompagnies(d.compagnies || []);
+      setApporteurs(d.apporteurs || []);
+      setClients(d.clients || []);
+      setVehicules(d.vehicules || []);
+      setDevis(d.devis || []);
+      setPolices(d.polices || []);
+      setAvenants(d.avenants || []);
+      setAttestations(d.attestations || []);
+      setEcheances(d.echeances || []);
+      setPaiements(d.paiements || []);
+      setCommissions(d.commissions || []);
+      setAuditLogs(d.auditLogs || []);
     } catch {
       setDbStatus("demo");
     }
@@ -190,8 +196,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  // Hydratation initiale : localStorage puis Supabase Live si prêt
+  // Hydratation initiale : Supabase Live en priorité (zéro cache fictif si Supabase configuré)
   useEffect(() => {
+    if (supabaseReady) {
+      setHydrated(true);
+      refreshFromSupabase();
+      return;
+    }
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
@@ -216,12 +227,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // Ignore
     }
     setHydrated(true);
-    refreshFromSupabase();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || dbStatus === "supabase_live") return;
     try {
       localStorage.setItem(
         STORAGE_KEY,
@@ -476,6 +486,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       agence_nom: police.agence_nom,
     };
     setAttestations((prev) => [att, ...prev]);
+
+    if (dbStatus === "supabase_live") {
+      for (const ech of newEcheances) {
+        persistToDb("echeances", "insert", {
+          id: ech.id,
+          police_id: ech.police_id,
+          numero_quittance: ech.numero_quittance,
+          date_echeance: ech.date_echeance,
+          montant: ech.montant,
+          statut: ech.statut,
+          relances: 0,
+        });
+      }
+      persistToDb("attestations", "insert", {
+        id: att.id,
+        numero: att.numero,
+        police_id: att.police_id,
+        immatriculation: att.immatriculation,
+        source: att.source,
+        date_debut: att.date_debut,
+        date_fin: att.date_fin,
+        url_verification: att.url_verification,
+        statut: att.statut,
+      });
+    }
 
     return police;
   };
