@@ -69,12 +69,15 @@ export default function LoginPage() {
   }
 
   return (
-    <div
-      className="relative flex min-h-screen items-center justify-center bg-[#0f172a] bg-cover bg-center p-4 lg:justify-start lg:pl-16 xl:pl-24"
-      style={{ backgroundImage: "url('/images/login-bg.jpg')" }}
-    >
-      {/* Voile directionnel bleu nuit pour une lisibilité parfaite tout en mettant en valeur la scène à droite */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0f172a]/92 via-[#0f172a]/65 to-[#0f172a]/20" />
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#0f172a] p-4 lg:justify-end lg:pr-16 xl:pr-24">
+      {/* Image de fond plein écran orientée pour mettre la scène en valeur à gauche et la carte de connexion à droite */}
+      <img
+        src="/images/login-bg.jpg"
+        alt="Conseiller MENTOR COURTAGE et client"
+        className="pointer-events-none absolute inset-0 h-full w-full -scale-x-100 object-cover object-center"
+      />
+      {/* Voile directionnel bleu nuit à droite pour une lisibilité parfaite du formulaire */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#0f172a]/92 via-[#0f172a]/60 to-[#0f172a]/15" />
 
       <Card className="relative z-10 w-full max-w-md border-white/15 bg-white/95 p-8 shadow-2xl backdrop-blur-md">
         <div className="mb-6 flex items-center gap-3">
@@ -185,7 +188,7 @@ export default function LoginPage() {
         </div>
       </Card>
 
-      <div className="pointer-events-none fixed bottom-8 right-10 z-10 hidden max-w-sm text-right lg:block">
+      <div className="pointer-events-none fixed bottom-8 left-10 z-10 hidden max-w-sm text-left lg:block">
         <p className="font-heading text-lg font-bold tracking-tight text-white drop-shadow">
           Votre mobilité, notre protection.
         </p>
