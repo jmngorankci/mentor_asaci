@@ -70,11 +70,11 @@ export default function LoginPage() {
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#0f172a] p-4 lg:justify-end lg:pr-16 xl:pr-24">
-      {/* Image de fond plein écran orientée pour mettre la scène en valeur à gauche et la carte de connexion à droite */}
+      {/* Image de fond plein écran : conseiller, client et SUV sur le pont d'Abidjan à gauche, carte de connexion à droite */}
       <img
         src="/images/login-bg.jpg"
-        alt="Conseiller MENTOR COURTAGE et client"
-        className="pointer-events-none absolute inset-0 h-full w-full -scale-x-100 object-cover object-center"
+        alt="Conseiller MENTOR COURTAGE et client sur le pont d'Abidjan"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
       />
       {/* Voile directionnel bleu nuit à droite pour une lisibilité parfaite du formulaire */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#0f172a]/92 via-[#0f172a]/60 to-[#0f172a]/15" />
