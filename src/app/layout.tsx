@@ -8,6 +8,11 @@ export const metadata: Metadata = {
   title: "MENTOR COURTAGE V3.0 — Gestion Courtage & Souscription ASACI Centurion",
   description:
     "Plateforme complète de gestion de cabinet de courtage automobile en Côte d'Ivoire, intégrée à l'API Souscription Centurion v1.0 (ASACI Technologies).",
+  icons: {
+    icon: "/icon.svg",
+    shortcut: "/icon.svg",
+    apple: "/icon.svg",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
