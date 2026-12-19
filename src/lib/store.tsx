@@ -88,20 +88,36 @@ const STORAGE_KEY = "mentor_courtage_v3_state";
 
 const StoreContext = createContext<StoreState | null>(null);
 
-async function persistToDb(table: string, op: "insert" | "update" | "delete", data?: Record<string, unknown>, id?: string) {
-  try {
-    const res = await fetch("/api/db", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ table, op, data, id }),
-    });
-    const json = await res.json();
-    if (!json.ok) {
-      toast.error(`Erreur Supabase (${table}) : ${json.error || "écriture refusée"}`);
+// File d'attente séquentielle pour garantir l'ordre des clés étrangères dans PostgreSQL
+// (ex. clients -> vehicules -> devis -> polices -> echeances -> attestations)
+let dbWriteQueue: Promise<unknown> = Promise.resolve();
+
+function persistToDb(
+  table: string,
+  op: "insert" | "update" | "delete",
+  data?: Record<string, unknown>,
+  id?: string
+): Promise<boolean> {
+  const task = dbWriteQueue.then(async () => {
+    try {
+      const res = await fetch("/api/db", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ table, op, data, id }),
+      });
+      const json = await res.json();
+      if (!json.ok) {
+        toast.error(`Erreur Supabase (${table}) : ${json.error || "écriture refusée"}`);
+        return false;
+      }
+      return true;
+    } catch {
+      toast.error(`Erreur réseau lors de la sauvegarde Supabase (${table}).`);
+      return false;
     }
-  } catch {
-    toast.error(`Erreur réseau lors de la sauvegarde Supabase (${table}).`);
-  }
+  });
+  dbWriteQueue = task.catch(() => {});
+  return task;
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -357,10 +373,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addDevis = (d: Omit<Devis, "id" | "numero" | "created_at">) => {
+    const suffix = `${String(devis.length + 1).padStart(3, "0")}-${String(Date.now()).slice(-4)}`;
     const item: Devis = {
       ...d,
       id: crypto.randomUUID(),
-      numero: `DEV-2026-${String(420 + devis.length + 1).padStart(4, "0")}`,
+      numero: `DEV-2026-${suffix}`,
       created_at: new Date().toISOString().slice(0, 10),
     };
     setDevis((prev) => [item, ...prev]);
@@ -398,7 +415,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const echeance = new Date(today);
     echeance.setMonth(echeance.getMonth() + (d.duree_mois || 12));
 
-    const num = `POL-2026-${String(150 + polices.length + 1).padStart(4, "0")}`;
+    const suffix = `${String(polices.length + 1).padStart(3, "0")}-${String(Date.now()).slice(-4)}`;
+    const num = `POL-2026-${suffix}`;
     const comp = compagnies.find((c) => c.nom === d.compagnie);
     const police: Police = {
       id: crypto.randomUUID(),
@@ -425,27 +443,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     setPolices((prev) => [police, ...prev]);
     setDevis((prev) => prev.map((x) => (x.id === devisId ? { ...x, statut: "converti" } : x)));
-
-    if (dbStatus === "supabase_live") {
-      persistToDb("polices", "insert", {
-        id: police.id,
-        numero: police.numero,
-        devis_id: police.devis_id,
-        client_id: police.client_id,
-        vehicule_id: police.vehicule_id,
-        compagnie_nom: police.compagnie,
-        formule: police.formule,
-        date_effet: police.date_effet,
-        date_echeance: police.date_echeance,
-        prime_totale: police.prime_totale,
-        fractionnement: police.fractionnement,
-        commission_taux: police.commission_taux,
-        statut: police.statut,
-        asaci_contract_id: police.asaci_contract_id,
-        asaci_policy_number: police.asaci_policy_number,
-      });
-      persistToDb("devis", "update", { statut: "converti" }, devisId);
-    }
 
     const nb = fractionnement === "trimestriel" ? 4 : fractionnement === "semestriel" ? 2 : 1;
     const stepMonths = fractionnement === "trimestriel" ? 3 : fractionnement === "semestriel" ? 6 : 12;
@@ -488,28 +485,50 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setAttestations((prev) => [att, ...prev]);
 
     if (dbStatus === "supabase_live") {
-      for (const ech of newEcheances) {
-        persistToDb("echeances", "insert", {
-          id: ech.id,
-          police_id: ech.police_id,
-          numero_quittance: ech.numero_quittance,
-          date_echeance: ech.date_echeance,
-          montant: ech.montant,
-          statut: ech.statut,
-          relances: 0,
+      (async () => {
+        const policeOk = await persistToDb("polices", "insert", {
+          id: police.id,
+          numero: police.numero,
+          devis_id: police.devis_id,
+          client_id: police.client_id,
+          vehicule_id: police.vehicule_id || null,
+          compagnie_nom: police.compagnie,
+          formule: police.formule,
+          date_effet: police.date_effet,
+          date_echeance: police.date_echeance,
+          prime_totale: police.prime_totale,
+          fractionnement: police.fractionnement,
+          commission_taux: police.commission_taux,
+          statut: police.statut,
+          asaci_contract_id: police.asaci_contract_id || null,
+          asaci_policy_number: police.asaci_policy_number || null,
         });
-      }
-      persistToDb("attestations", "insert", {
-        id: att.id,
-        numero: att.numero,
-        police_id: att.police_id,
-        immatriculation: att.immatriculation,
-        source: att.source,
-        date_debut: att.date_debut,
-        date_fin: att.date_fin,
-        url_verification: att.url_verification,
-        statut: att.statut,
-      });
+        if (!policeOk) return;
+
+        await persistToDb("devis", "update", { statut: "converti" }, devisId);
+        for (const ech of newEcheances) {
+          await persistToDb("echeances", "insert", {
+            id: ech.id,
+            police_id: ech.police_id,
+            numero_quittance: ech.numero_quittance,
+            date_echeance: ech.date_echeance,
+            montant: ech.montant,
+            statut: ech.statut,
+            relances: 0,
+          });
+        }
+        await persistToDb("attestations", "insert", {
+          id: att.id,
+          numero: att.numero,
+          police_id: att.police_id,
+          immatriculation: att.immatriculation,
+          source: att.source,
+          date_debut: att.date_debut,
+          date_fin: att.date_fin,
+          url_verification: att.url_verification,
+          statut: att.statut,
+        });
+      })();
     }
 
     return police;
